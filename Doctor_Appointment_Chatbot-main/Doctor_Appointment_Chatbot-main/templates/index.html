@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doctor Appointment Chatbot</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="chat-container">
+  <div class="chat-header">
+    <img src="{{ url_for('static', filename='doctor-avatar.png') }}" class="bot-avatar">
+    <h2>HealthCare Assistant</h2>
+  </div>
+  <div class="chat-box" id="chat-box"></div>
+  <div class="chat-input">
+    <input type="text" id="user-input" placeholder="Type or speak...">
+    <button onclick="startListening()">🎤</button>
+    <button onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<script>
+async function sendMessage(){
+  let inputField = document.getElementById("user-input");
+  let message = inputField.value.trim();
+  if(!message) return;
+
+  displayMessage(message,"user-message");
+  inputField.value = "";
+
+  displayMessage("Typing...","bot-message");
+
+  try {
+    let resp = await fetch("/ask", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({message})
+    });
+    let data = await resp.json();
+    document.querySelector("#chat-box .bot-message:last-child").remove();
+    displayMessage(data.reply,"bot-message");
+    speak(data.reply);
+  } catch (err) {
+    document.querySelector("#chat-box .bot-message:last-child").remove();
+    displayMessage("⚠ Server error", "bot-message");
+  }
+}
+
+function displayMessage(text, cls){
+  let chatBox=document.getElementById("chat-box");
+  let msgDiv=document.createElement("div");
+  msgDiv.classList.add("message",cls);
+  msgDiv.innerText=text;
+  chatBox.appendChild(msgDiv);
+  chatBox.scrollTop=chatBox.scrollHeight;
+}
+
+// Voice-to-Text
+let recognition;
+function startListening(){
+  if (!('webkitSpeechRecognition' in window)) {
+    alert("Speech recognition not supported.");
+    return;
+  }
+  recognition = new webkitSpeechRecognition();
+  recognition.lang = "hi-IN";
+  recognition.interimResults = false;
+  recognition.start();
+  recognition.onresult = function(event) {
+    let transcript = event.results[0][0].transcript;
+    document.getElementById("user-input").value = transcript;
+    sendMessage();
+  };
+  recognition.onerror = function(e){ console.log("Speech error", e); };
+}
+
+// Text-to-Speech
+function speak(text){
+  let utter = new SpeechSynthesisUtterance(text);
+  utter.lang = "hi-IN";
+  speechSynthesis.speak(utter);
+}
+
+document.getElementById("user-input").addEventListener("keypress", function(event) {
+  if (event.key === "Enter") sendMessage();
+});
+</script>
+</body>
+</html>
